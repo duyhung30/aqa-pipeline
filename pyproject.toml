@@ -1,0 +1,20 @@
+[project]
+name = "aqa-pipeline"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "cachetools>=7.0.5",
+    "colorama>=0.4.6",
+    "gliner>=0.2.26",
+    "google-genai>=1.68.0",
+    "httpx>=0.28.1",
+    "huggingface-hub>=1.7.1",
+    "numpy>=2.4.3",
+    "openai>=2.29.0",
+    "pandas>=3.0.1",
+    "spacy>=3.8.13",
+    "sparqlwrapper>=2.0.0",
+    "tqdm>=4.67.3",
+]
