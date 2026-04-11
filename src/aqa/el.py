@@ -5,6 +5,7 @@ import numpy as np
 from typing import List, Dict, Any, Optional
 from src.config import WIKIDATA_API_ENDPOINT, WIKIDATA_SPARQL_ENDPOINT, USER_AGENT
 from SPARQLWrapper import SPARQLWrapper, JSON
+from src.utils.bge_reranker import BGEReranker
 
 logger = logging.getLogger(__name__)
 
@@ -12,11 +13,15 @@ class CandidatesReranker:
     def __init__(self, model_name="BAAI/bge-reranker-base", topk=5):
         assert model_name in ["BAAI/bge-reranker-base", "BAAI/bge-reranker-large", "BAAI/bge-reranker-v2-m3"], "Model name not supported"
         self.model_name = model_name
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        # from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        #
+        # self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        # self.reranker = AutoModelForSequenceClassification.from_pretrained(model_name)
+        # self.reranker.eval()
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.reranker = AutoModelForSequenceClassification.from_pretrained(model_name)
-        self.reranker.eval()
+        bge = BGEReranker.get_instance(model_name)
+        self.tokenizer = bge.tokenizer
+        self.reranker = bge.model
         
         self.topk = topk
 
@@ -266,6 +271,52 @@ class WikidataLinker:
         logger.info(f"Linked {len(entities)} entities to Wikidata")
         return linked
 
+    def link2(
+        self,
+        entity,
+        question: str,
+    ):
+    # ) -> Dict[str, Any]:
+        """
+        Link single entity to Wikidata.
+        
+        Args:
+            entity: Dict with "text" and "label" keys
+            use_sparql: Use SPARQL instead of API
+        
+        Returns:
+            Entity dict with Wikidata info added
+        """
+        candidates = self.search_wikidata_api(entity)
+
+        candidates = self._rerank_candidates(question, candidates)
+        
+        return candidates
+    
+    def link2_batch(
+        self,
+        entities,
+        question: str,
+    ) -> List[Dict[str, Any]]:
+        """
+        Link multiple entities to Wikidata.
+        
+        Args:
+            entities: List of entities from NER
+            use_sparql: Use SPARQL instead of API
+        
+        Returns:
+            List of entities with Wikidata links
+        """
+        linked = []
+        for entity in entities:
+            linked_entity = self.link2(entity, question)
+            linked.append(linked_entity)
+        
+        logger.info(f"Linked {len(entities)} entities to Wikidata")
+        return linked
+
+
 
 if __name__ == "__main__":
     linker = WikidataLinker()
@@ -275,16 +326,24 @@ if __name__ == "__main__":
     # for res in sparql_results:
     #     print(f" - {res['id']}: {res['label']} ({res['description']})")
 
-    wikidata_results = linker.search_wikidata_api("Steve Jobs")
-    for res in wikidata_results:
-        print(f" - {res['id']}: {res['label']} ({res['description']})")
+    # wikidata_results = linker.search_wikidata_api("Steve Jobs")
+    # for res in wikidata_results:
+    #     print(f" - {res['id']}: {res['label']} ({res['description']})")
+    #
+    # print("use reranker:")
+    # question =  "Apple founded in Cupertino by Steve Jobs"
+    # # entities = [{'start': 0, 'end': 5, 'text': 'Apple', 'label': 'organization', 'score': 0.984531819820404}, {'start': 17, 'end': 26, 'text': 'Cupertino', 'label': 'location', 'score': 0.9880512952804565}, {'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
+    # entities = [{'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
+    # candidates = linker.link_batch(entities, question)
+    # print(candidates)
 
+    # test link2
     print("use reranker:")
-    question =  "Apple founded in Cupertino by Steve Jobs"
-    # entities = [{'start': 0, 'end': 5, 'text': 'Apple', 'label': 'organization', 'score': 0.984531819820404}, {'start': 17, 'end': 26, 'text': 'Cupertino', 'label': 'location', 'score': 0.9880512952804565}, {'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
-    entities = [{'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
-    candidates = linker.link_batch(entities, question)
+    question =  "which company is founded later, samsung or sony?"
+    entities = ['Samsung', 'Sony']
+    candidates = linker.link2_batch(entities, question)
     print(candidates)
+
 
     # entities = [{'start': 0, 'end': 5, 'text': 'Apple', 'label': 'organization', 'score': 0.984531819820404}, {'start': 17, 'end': 26, 'text': 'Cupertino', 'label': 'location', 'score': 0.9880512952804565}, {'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
     # linked = linker.link_batch(entities)
