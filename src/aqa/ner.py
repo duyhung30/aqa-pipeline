@@ -33,36 +33,6 @@ def _get_gliner():
             )
     return _GLiNER
 
-# ============================================================================
-# LELA GLiNER NER Component
-# ============================================================================
-
-# @Language.factory(
-#     "ner_pipeline_lela_gliner",
-#     default_config={
-#         "model_name": DEFAULT_GLINER_MODEL,
-#         "labels": list(NER_LABELS),
-#         "threshold": 0.5,
-#         # "context_mode": "sentence",
-#     },
-# )
-# def create_lela_gliner_component(
-#     nlp: Language,
-#     name: str,
-#     model_name: str,
-#     labels: List[str],
-#     threshold: float,
-#     # context_mode: str,
-# ):
-#     """Factory for LELA GLiNER NER component."""
-#     return GLiNERComponent(
-#         nlp=nlp,
-#         model_name=model_name,
-#         labels=labels,
-#         threshold=threshold,
-#         # context_mode=context_mode,
-#     )
-
 class GLiNERComponent:
     """
     Zero-shot GLiNER NER component for spaCy.
