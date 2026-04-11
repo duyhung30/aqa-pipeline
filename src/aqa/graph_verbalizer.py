@@ -10,24 +10,50 @@ class TripletVerbalizer:
         self.delimiter = delimiter if delimiter is not None else '->'
         self.merge_delimiter = merge_delimiter if merge_delimiter is not None else '|'
 
+    # def _format_entity(self, qid, label):
+    #     """Format entity: 'Label [QID]'"""
+    #     return f"{label} [{qid}]"
+    #
     def verbalize(self, triplets):
         """
         Convert graph edges into natural language format using triplets. (src -> rel -> dst)
         """
 
         return [f"{triplet[0]} {self.delimiter} {triplet[1]} {self.delimiter} {triplet[2]}" for triplet in triplets]
+        # result = []
+        # for qid_t, label_t in triplets:
+        #     head = self._format_entity(qid_t[0], label_t[0])
+        #     # rel = self._format_entity(qid_t[1], label_t[1])
+        #     rel = label_t[1]
+        #     tail = self._format_entity(qid_t[2], label_t[2])
+        #     result.append(f"{head} {self.delimiter} {rel} {self.delimiter} {tail}")
+        #
+        # return result
+
 
     def verbalize_relations(self, triplets):
         """
         Return relation descriptions only. (rel)
         """
         return [f"{triplet[1]}" for triplet in triplets]
+        # result = []
+        # for qid_t, label_t in triplets:
+        #     result.append(label_t[1])
+        #
+        # return result
 
     def verbalize_head_relations(self, triplets):
         """
         Return head and relation descriptions. (src -> rel)
         """
         return [f"{triplet[0]} {self.delimiter} {triplet[1]}" for triplet in triplets]
+        # result = []
+        # for qid_t, label_t in triplets:
+        #     head = self._format_entity(qid_t[0], label_t[0])
+        #     rel = label_t[1]
+        #     result.append(f"{head} {self.delimiter} {rel}")
+        #
+        # return result
 
     def verbalize_merge_triplets(self, triplets, max_retain_num=-1):
         """
@@ -38,6 +64,16 @@ class TripletVerbalizer:
         for triplet in triplets:
             if f"{triplet[0]} {self.delimiter} {triplet[1]}" in head_relations:
                 return_set[f"{triplet[0]} {self.delimiter} {triplet[1]}"].append(triplet[2])
+
+        # for qid_t, label_t in triplets:
+        #     head = self._format_entity(qid_t[0], label_t[0])
+        #     rel = label_t[1]
+        #     tail = self._format_entity(qid_t[2], label_t[2])
+        #
+        #     key = f"{head} {self.delimiter} {rel}"
+        #     if key in head_relations:
+        #         return_set[key].append(tail)
+
         context_list = []
         for key in return_set:
             tails = return_set[key]
@@ -99,7 +135,17 @@ class GraphVerbalizer:
             else:
                 graph_path_verb += f"{self.delimiter} {triplet[1]} {self.delimiter} {triplet[2]}"
                 single_hop = False
-
+        #
+        # for qid_t, label_t in path:
+        #     head = self.graph_verbalizer._format_entity(qid_t[0], label_t[0])
+        #     rel = label_t[1]
+        #     tail = self.graph_verbalizer._format_entity(qid_t[2], label_t[2])
+        #     if not graph_path_verb:
+        #         graph_path_verb = f"{head} {self.delimiter} {rel} {self.delimiter} {tail}"
+        #         single_hop = True
+        #     else:
+        #         graph_path_verb += f"{self.delimiter} {rel} {self.delimiter} {tail}"
+        #         single_hop = False
         return graph_path_verb, single_hop
 
     def _split_path_components(self, path_verb: str, single_hop: bool) -> List[str]:
