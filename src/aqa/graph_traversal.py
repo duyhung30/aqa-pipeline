@@ -43,10 +43,10 @@ class GraphTraversal:
             print(f"Lỗi khi truy vấn Wikidata: {e}")
             return []
 
-    def one_hop_triplets(self, source_node:str):
+    def one_hop_triplets(self, source_node:str, source_label: str | None = None):
         # Đưa entity_id vào câu truy vấn bằng f-string
         query = f"""
-        SELECT ?entityLabel ?pLabel ?neighborLabel WHERE {{
+        SELECT ?entity ?entityLabel ?p ?pLabel ?neighbor ?neighborLabel WHERE {{
           BIND(wd:{source_node} AS ?entity)
           ?entity ?p ?neighbor .
           
@@ -57,9 +57,9 @@ class GraphTraversal:
           
           SERVICE wikibase:label {{ 
             bd:serviceParam wikibase:language "en,vi".
-            ?entity rdfs:label ?entityLabel .
-            ?propEntity rdfs:label ?pLabel .
-            ?neighbor rdfs:label ?neighborLabel .
+            # ?entity rdfs:label ?entityLabel .
+            # ?propEntity rdfs:label ?pLabel .
+            # ?neighbor rdfs:label ?neighborLabel .
           }}
         }}
         # LIMIT 100
@@ -74,13 +74,26 @@ class GraphTraversal:
             triplets = []
             for result in results["results"]["bindings"]:
                 # Rút trích giá trị (value) của từng nhãn
-                sub = result.get("entityLabel", {}).get("value", "Unknown")
-                rel = result.get("pLabel", {}).get("value", "Unknown")
-                obj = result.get("neighborLabel", {}).get("value", "Unknown")
+                sub_qid = result.get("entity", {}).get("value", "").split("/")[-1]
+                rel_qid = result.get("p", {}).get("value", "").split("/")[-1]
+                obj_qid = result.get("neighbor", {}).get("value", "").split("/")[-1]
+
+
+                sub_label = result.get("entityLabel", {}).get("value", "Unknown")
+                rel_label = result.get("pLabel", {}).get("value", "Unknown")
+                obj_label = result.get("neighborLabel", {}).get("value", "Unknown")
+
+                # incase the sub_label is not showing up
+                if (sub_label == sub_qid) and source_label:
+                    sub_label = source_label
+                sub = sub_label + f" [{sub_qid}]"
+                rel = rel_label
+                obj = obj_label + f" [{obj_qid}]"
                 
                 # Đóng gói thành một triplet (tuple)
                 triplet = (sub, rel, obj)
                 triplets.append(triplet)
+                # triplets.append(((sub_qid, rel_qid, obj_qid), (sub_label, rel_label, obj_label)))
                 
             return triplets
     
@@ -140,13 +153,19 @@ class GraphTraversal:
         
 if __name__ == "__main__":
     graph_traversal = GraphTraversal()
-    neighbors = graph_traversal.one_hop_expand("Q472096")
-    triplets = graph_traversal.one_hop_triplets("Q472096")
-    hop2_triplets = graph_traversal.multi_hop_triplets("Q472096", hop=2)
-    print(neighbors)
-    # print(triplets)
-    print(hop2_triplets)
-    print(len(hop2_triplets))
+    # neighbors = graph_traversal.one_hop_expand("Q472096")
+    triplets_nolabel = graph_traversal.one_hop_triplets("Q171363")
+    # hop2_triplets = graph_traversal.multi_hop_triplets("Q472096", hop=2)
+    # print(neighbors)
+    print(triplets_nolabel)
+
+    print("_"*20)
+    print("Triplets with label")
+
+    triplets_label = graph_traversal.one_hop_triplets("Q171363", "Viggo Mortensen")
+    print(triplets_label)
+    # print(hop2_triplets)
+    # print(len(hop2_triplets))
 
 
 

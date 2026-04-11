@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+from src.utils.bge_reranker import BGEReranker
 
 class GraphReranker:
     """
@@ -20,11 +21,16 @@ class GraphReranker:
         """
         assert model_name in ["BAAI/bge-reranker-base", "BAAI/bge-reranker-large", "BAAI/bge-reranker-v2-m3"], "Model name not supported"
         self.model_name = model_name
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        # from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        #
+        # self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        # self.reranker = AutoModelForSequenceClassification.from_pretrained(model_name)
+        # self.reranker.eval()
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.reranker = AutoModelForSequenceClassification.from_pretrained(model_name)
-        self.reranker.eval()
+        bge = BGEReranker.get_instance(model_name)
+        self.tokenizer = bge.tokenizer
+        self.reranker = bge.model
+
         
         self.topk = topk
 

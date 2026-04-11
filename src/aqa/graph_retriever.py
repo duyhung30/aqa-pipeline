@@ -1,4 +1,4 @@
-from src.utils.tools import load_yaml, parse_response
+from src.utils.tools import load_yaml, parse_response, extract_qid, parse_label_qid, parse_qid_label
 
 class AgenticRetriever:
     def __init__(self, llm_generator, graph_traversal, graph_verbalizer, pruning_reranker=None, 
@@ -32,7 +32,7 @@ class AgenticRetriever:
 
         self.prompt = load_yaml("../prompts/agent_prompts.yaml")
 
-    def relation_search_prune(self, query, entities, max_num_relations=20):
+    def relation_search_prune(self, query, entities_label, max_num_relations=20):
         """
         Search and prune relations based on relevance to the query.
         
@@ -44,7 +44,14 @@ class AgenticRetriever:
         Returns:
             list: Pruned list of relevant relations
         """
-        triplets = list(self.graph_traversal.one_hop_triplets(entities))
+        # triplets = list(self.graph_traversal.one_hop_triplets(entities))
+        all_triplets = []
+        for entity in entities_label:
+            id, label = parse_qid_label(entity)
+            triplet = self.graph_traversal.one_hop_triplets(id, label)
+            all_triplets.extend(triplet)
+        triplets = list(set(all_triplets))
+
         if len(triplets) == 0:
             return []
         
@@ -58,7 +65,7 @@ class AgenticRetriever:
             )
         return relations
 
-    def retrieve(self, query: str, source_nodes, history_context=None):
+    def retrieve(self, query: str, source_nodes_label, history_context=None):
         """
         Retrieve relevant information from the graph using an iterative exploration strategy.
 
@@ -71,10 +78,12 @@ class AgenticRetriever:
         Returns:
             list: Retrieved triplets in text form, maintaining the order of discovery
         """
-        new_entities_to_explore = source_nodes
+        new_entities_to_explore = source_nodes_label
         if history_context is None:
             history_context = []
         retrieved_triplets = []
+
+        all_discovered_triplets = []
 
         for iteration in range(self.max_num_iterations):
             # Get current batch of entities to explore
@@ -82,12 +91,33 @@ class AgenticRetriever:
             new_entities_to_explore = set()
 
             # Get triplets for current entities
-            triplets = list(self.graph_traversal.one_hop_triplets(entities_to_explore))
+            # triplets = list(self.graph_traversal.one_hop_triplets(entities_to_explore))
+            all_triplets = []
+            for entity in entities_to_explore:
+                id, label = parse_qid_label(entity)
+                triplet = self.graph_traversal.one_hop_triplets(id, label)
+                all_triplets.extend(triplet)
+
+            triplets = list(set(all_triplets))
+            all_discovered_triplets.extend(triplets)
+
             if len(triplets) == 0:
                 continue
 
             # Get and prune relevant relations
             rels = self.relation_search_prune(query, entities_to_explore, max_num_relations=20)
+
+            # Delete this after done
+            # print("Relations:")
+            # for rel in rels:
+            #     print(rel)
+            # print("_"*20)
+
+            # Delete this after done
+            # print("Entities to explore:")
+            # for ent in entities_to_explore:
+            #     print(ent)
+            # print("_"*20)
 
             # Select top relations using LLM
             prompt = self.prompt["relation_selection_prompt"]
@@ -104,6 +134,13 @@ class AgenticRetriever:
                 top_rels = [rel.strip() for rel in response.split("\n")]
             else:
                 top_rels = [rel.strip() for rel in top_rels]
+
+            # Delete this after done
+            # print("Top Relations:")
+            # for rel in top_rels:
+            #     print(rel)
+            # print("_"*20)
+
 
             # Filter triplets based on selected relations
             current_entity_relations_list = []
@@ -135,6 +172,12 @@ class AgenticRetriever:
             )
             response = self.llm_generator.generate(prompt)
             entities = parse_response(response, r"<next-entities>(.*?)</next-entities>")
+
+            # Delete this after done 
+            # print("Selected Entities:")
+            # for ent in entities:
+            #     print(ent)
+            # print("_"*20)
             
             if len(entities) == 0:
                 continue
@@ -147,6 +190,34 @@ class AgenticRetriever:
             # Update entities for next iteration
             new_entities_to_explore = [ent.strip() for ent in entities.copy()]
 
+            # Delete this after done
+            # print("Next Entities to explore:")
+            # for ent in new_entities_to_explore:
+            #     print(ent)
+            # print("_"*20)
+
+            # next_entity_ids = set()
+            # for ent in entities:
+            #     ent = ent.strip()
+            #     qid = extract_qid(ent)
+            #
+            #     if qid:
+            #         next_entity_ids.add(qid)
+            #     else:
+            #         # LLM chỉ trả về label → scan triplets để tìm QID
+            #         for triplet in all_discovered_triplets:
+            #             if ent in triplet[2]:
+            #                 qid = extract_qid(triplet[2])
+            #                 next_entity_ids.add(qid)
+            #               
+            # if len(next_entity_ids) == 0:
+            #     continue
+            #
+            # # entity_qids_to_explore = next_entity_ids
+            # # new_entities_to_explore = next_entity_ids
+            # new_entities_to_explore.update(next_entity_ids)
+
+
         return retrieved_triplets
 
 
@@ -158,7 +229,7 @@ class GraphRetriever:
         self.graph_reranker = graph_reranker
         self.pruning_reranker = pruning_reranker
 
-    def retrieve(self, query: str, source_nodes, hops=2, topk=None, max_num_relations=20, 
+    def retrieve(self, query: str, source_nodes_label, hops=2, topk=None, max_num_relations=20, 
                 max_num_triplets=100, **kwargs):
         """
         Retrieve relevant information from the graph using multi-hop traversal with pruning and reranking.
@@ -176,15 +247,16 @@ class GraphRetriever:
             list: Retrieved and reranked triplets in text form
         """
         # Initialize source nodes
-        if not source_nodes:
+        if not source_nodes_label:
             return []   
 
         # Get multi-hop triplets
         # triplets = list(self.graph_traversal.multi_hop_triplets(source_nodes, hop=hops))
         # triplets = list(self.graph_traversal.one_hop_triplets(source_nodes))
         all_triplets = []
-        for node in source_nodes:
-            triplets = self.graph_traversal.one_hop_triplets(node)
+        for node in source_nodes_label:
+            id, label = parse_qid_label(node)
+            triplets = self.graph_traversal.one_hop_triplets(id, label)
             all_triplets.extend(triplets)
 
         triplets = list(set(all_triplets))
@@ -229,8 +301,24 @@ class GraphRetriever:
 #     prompt = agent.prompt
 #     relation = prompt["relation_selection_prompt"]
 #     entity = prompt["entity_selection_prompt"]
-#     # print(prompt)
-#     print(relation)
+#     # print(prompt) print(relation)
 #     print(entity)
-    
 
+# if __name__ == "__main__":
+#     from src.aqa.graph_traversal import GraphTraversal
+#     from src.aqa.graph_verbalizer import GraphVerbalizer, TripletVerbalizer
+#     from src.aqa.graph_reranker import GraphReranker
+#     from src.utils.llm_clients import LLMClient
+#
+#     # question =  "what county is st. louis park in"
+#     # source_nodes_label = ["St. Louis Park Library [Q69859236]", "St. Louis Park High School [Q7401670]", "St. Louis Park Cinema 6 [Q42817040]", "St. Louis Park Theatre [Q42817055]", "St. Louis Park [Q988741]"]
+#     question = "who did viggo mortensen play in lord of the rings?"
+#     source_nodes_label = ["Viggo Mortensen, l’ovni, please l’ovni [Q136323673]", "Viggo Mortensen [Q171363]", "Viggo Mortensen [Q12343940]", "Viggo Mortensen [Q12340980]" ]
+#
+#     llm_client = LLMClient(provider="openai")
+#     graph_traversal = GraphTraversal()
+#     graph_verbalizer = GraphVerbalizer()
+#     graph_reranker = GraphReranker()
+#     agent = AgenticRetriever(llm_generator=llm_client, graph_traversal=graph_traversal, graph_verbalizer=graph_verbalizer, pruning_reranker=graph_reranker)
+#     res = agent.retrieve(question, source_nodes_label)
+#     print(res)
