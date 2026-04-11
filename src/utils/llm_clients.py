@@ -3,7 +3,7 @@ from google import genai
 from openai import OpenAI
 from src.config import (
     LLM_PROVIDER, GEMINI_API_KEY, GEMINI_MODEL, OLLAMA_URL,
-    OPENAI_API_KEY, OPENAI_MODEL,
+    OPENAI_API_KEY, OPENAI_MODEL, OPENAI_URL,
     LOCAL_LLM_URL, LOCAL_LLM_MODEL,
     OLLAMA_URL, OLLAMA_MODEL
 )
@@ -21,7 +21,10 @@ class LLMClient:
             self.model_name = GEMINI_MODEL
             
         elif self.provider == "openai":
-            self.client = OpenAI(api_key=OPENAI_API_KEY)
+            self.client = OpenAI(
+                base_url=OPENAI_URL,
+                api_key=OPENAI_API_KEY
+            )
             self.model_name = OPENAI_MODEL
             
         elif self.provider == "local":
@@ -71,12 +74,12 @@ class LLMClient:
         """
         response = self.client.chat.completions.create(
             model=self.model_name,
-            # messages=[{"role": "user", "content": prompt}],
-            messages=prompt,
+            messages=[{"role": "user", "content": prompt}],
+            # messages=prompt,
             # temperature=0.0, # Giảm random để kết quả nhất quán cho RAG
         )
         return response.choices[0].message.content
 
 # --- Tạo một instance toàn cục ---
 # Khi import file này, instance llm_client sẽ được tạo 1 lần duy nhất
-llm_client = LLMClient()
+llm_client = LLMClient(provider="openai")
