@@ -84,7 +84,7 @@ entity_selection_prompt: '''
     </next-entities>
 
 
-  The entites should be sorted from the most important to the least important. 
+  The entites should be sorted from the most important to the least important. Only select entities that appear in the context above. When returning entities, use the exact format shown: "Entity Name [QID]". Do NOT make up or modify QIDs.
   Important Instruction: If we can answer the question directly based on the provided graph context, respond with:
   <next-entities>
   FINISH

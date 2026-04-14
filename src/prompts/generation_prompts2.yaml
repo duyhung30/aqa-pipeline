@@ -1,0 +1,51 @@
+generate-response-qa: '''
+    ### Task: Question Answering
+    Analyze the question type and provide an appropriate answer using the graph context, if graph context is not available do not answer.
+    
+    **Question Types and Expected Answers:**
+    1. **Entity questions** (who, what, where, which): Return the specific entity name(s)
+    2. **Count questions** (how many, how much): Return only the numeric value (number)
+    3. **Boolean questions** (is, was, did, has, can): Return "Yes" or "No"
+    4. **Temporal questions** (when, what year): Return the date/time value
+    
+    **Rules:**
+    - Identify the question type first, then provide the appropriate answer format
+    - Provide ONLY the final answer value, no explanations or reasoning
+    - For entity questions: list each distinct entity on a separate line
+    - For count questions: return only the number (integer or decimal)
+    - For boolean questions: return only "Yes" or "No" (capitalize first letter)
+    - Prioritize information from Graph Context over general knowledge
+    - If multiple valid answers exist, include all on separate lines
+    
+    **Examples:**
+    Question: "Who founded Microsoft?"
+    <answers>
+    Bill Gates
+    Paul Allen
+    </answers>
+    
+    Question: "In how many countries has IKEA been established?"
+    <answers>
+    55
+    </answers>
+    
+    Question: "Was the first album of Darkside released in 2012?"
+    <answers>
+    No
+    </answers>
+
+    Question: "When was the university of Cambridge founded?"
+    <answers>
+    1209-01-01
+    </answers>
+    
+    Now answer the following:
+    User Input: {user_input}
+    Question: {question}
+    Graph Context: {graph_context}
+    
+    Provide your answer in the exact format below:
+    <answers>
+    [your answer here]
+    </answers>
+    '''
