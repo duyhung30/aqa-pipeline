@@ -1,70 +1,114 @@
-relation_selection_prompt: '''
-    Your task is to select the most appropriate relations based on their relevance to a given question. 
+relation_selection_prompt: |
+  You are given a question and an unique relations from the triplets retrieved. 
+  Your task is to select the most useful relations from the entity's neighborhood to explore, in order to eventually answer the question.
+  
+  ### Step-by-step:
+  1. Read the question and identify what type of answer is needed.
+  2. Determine whether the question can be answered directly from this entity, or whether it requires hopping through intermediate entities first (multi-hop reasoning).
+  3. For multi-hop questions: prioritize relations that lead toward promising intermediate entities, even if they don't directly answer the question. You often need to traverse 2+ hops to reach the final answer.
+  4. From the available relations, select those that are most likely on the reasoning path from the current entity to the answer.
+  5. Avoid overly generic relations (e.g., "subclass of", "described by source") unless clearly needed.
+  
+  ### Rules:
+  - Select at most 10 relations. Fewer is fine if you are confident.
+  - Each relation MUST be on its own line inside <selected></selected> tags. No explanations inside the tags.
+  - Do NOT include explanations or scores inside the <selected></selected> tags
+  
+  ### Example:
+  **Example 1: Single-hop question:**
+  <question>
+  At what coordinates was the "Sender Teutoburger Wald" erected? 
+  </question>
+  
+  <entity>
+  Sender Teutoburger Wald [Q1717891]
+  </entity>
+  
+  <relations>
+  country
+  language.human_language.language_family
+  located in the administrative territorial entity 
+  coordinate location
+  located in/on physical feature 
+  </relations>
+  
+  Reasoning: The question asks for coordinates where Sender Teutoburger Wald was erected. The answer is directly accessible from Sender Teutoburger Wald. Only `coordinate location` is needed.
+  
+  <selected>
+  coordinate location
+  </selected>
 
-    ### Formatting Requirements:
-    1. Each selected relation and score MUST be on a new line
-    2. Do not use commas, semicolons, or any other delimiters between relations or scores
+  **Example 2: Multi-hop question:**
+  <question>
+  When was the first album of the American band Typhoon released?
+  </question>
 
+  <entity>
+  Typhoon [Q7861093]
+  </entity>
 
-    Follow these steps:
-    1. Read the provided <question>question</question> carefully.
-    2. Analyze each relation in the <relation> list and determine its relevance to the question and relation.
-    3. Respond by selecting the most relevant relations within <select>relations</select> tags. Be both frugal on your selection and consider completeness.
-    4. The selected relations should be provided line-by-line.
-    
+  <relations>
+  performer
+  inception
+  official website
+  country of origin
+  </relations>
 
-    Example format:
-    <question>
-    Name the president of the country whose main spoken language was English in 1980?
-    </question>
+  Reasoning: This question asks for the release date of the first album by the Typhoon band. Since the date isn't directly accessible, we must select `performer` to reach intermediate album entities, allowing us to find their release dates in the next hop.
 
-    <entity>
-    English Language
-    English
-    </entity>
+  <selected>
+  performer
+  </selected>
+  
+  Now it is your turn. First reason step-by-step about the reasoning path, identifying whether this is single-hop or multi-hop. Then select relations inside <selected></selected> tags.
+  
+  <question>
+  {question}
+  </question>
+  
+  <entity>
+  {entity}
+  </entity>
+  
+  <relations>
+  {relations}
+  </relations>
 
-    <relations>
-    language.human_language.main_country
-    language.human_language.language_family
-    language.human_language.iso_639_3_code
-    base.rosetta.languoid.parent
-    language.human_language.countries_spoken_in
-    </relations>
+  Recap: prefer bridging relations for multi-hop paths; skip generic taxonomy/metadata relations; output only inside <selected></selected> tags.
 
-    <selected>
-    language.human_language.main_country
-    base.rosetta.languoid.parent
-    language.human_language.countries_spoken_in
-    </selected>
+entity_selection_prompt: |
+  Given a question and the accumulated knowledge graph context, select the most important NEW entities to explore in the next hop to eventually answer the question.
 
-    Explanation: language.human_language.main_country relation is highly relevant as it directly relates to the country whose president is being asked for, and the main country where English language is spoken in 1980.
-    language.human_language.countries_spoken_in relation is also relevant as it provides information on the countries where English language is spoken, which could help narrow down the search for the president.
-    base.rosetta.languoid.parent relation is less relevant but still provides some context on the language family
+  ### Step-by-step:
+  1. Read the question and identify the type of answer needed.
+  2. Review the current graph context to understand what information has already been gathered. 
+  3. Check the list of already-explored entities — you MUST NOT select any of them again.
+  4. Determine whether the current context already provides a complete answer. If yes, respond with:
+  <next-entities>
+  FINISH
+  </next-entities>
 
-    Important Instructions: Always return at least one relation.
-    Now it is your turn. 
+  5. If not, identify which UNEXPLORED entities from the context can bridge toward the answer — even if they are intermediate entities that don't directly answer the question (multi-hop reasoning often requires exploring intermediate nodes before reaching the final answer).
 
-    <question>
-    {question}
-    </question>
+  ### Example:
+  question: In which countries were the founders of Google born?  
 
-    <entity>
-    {entity}
-    </entity>
+  Already-explored entities:
+  Google [Q95]
 
-    <relations>
-    {relations}
-    </relations>
+  graph context: Google [Q95] -> founder -> Larry Page [Q4934] | Sergey Brin [Q92764] 
 
-    Remember to parse your response in <selected></selected> tags:
-  '''
+  Reasoning: The question asks for the birth countries of Google's founders. The graph context provides the founders (Larry Page and Sergey Brin). I need to explore these two intermediate entities in the next hop to find their birthplaces. Neither of them is in the already-explored list.
 
+  <next-entities>
+  Larry Page [Q4934]
+  Sergey Brin [Q92764]
+  </next-entities>
 
-
-entity_selection_prompt: '''
-  Given a question and the associated retrieved knowledge graph context (entity, relation, entity), you are asked to select the most important entities to explore in order to answer the question.
-  Consider important entities only that are necessary for answering the question. Do not select entities, for which we already have all necessary information.
-
+  ### Rules:
+  - Only select entities that appear in the graph context
+  - Do NOT select any entity that is already in the already-explored list below
+  - Use the EXACT format from the context: "Entity Name [QID]" — copy directly from context, do not modify QIDs.
   - Format your response exactly as follows:
     <next-entities>
     relevant_entity1
@@ -72,27 +116,13 @@ entity_selection_prompt: '''
       ...
     </next-entities>
   
-   The selected entities must be provided line-by-line (\n).
+  The selected entities must be provided line-by-line (\n).
 
-  Example format:
-    Question: Name the president of the country whose main spoken language was English in 1980?
-    Graph Context: English Language -> language.human_language.countries_spoken_in -> England | USA
-
-    <next-entities>
-    England
-    USA
-    </next-entities>
-
-
-  The entites should be sorted from the most important to the least important. Only select entities that appear in the context above. When returning entities, use the exact format shown: "Entity Name [QID]". Do NOT make up or modify QIDs.
-  Important Instruction: If we can answer the question directly based on the provided graph context, respond with:
-  <next-entities>
-  FINISH
-  </next-entities>
-
-  - Now Respond ONLY to the requested tasks with proper tags
+  Already-explored entities (do NOT select these again):
+  {visited_entities}
 
   Question: {question}
-  Graph Context: {graph_context}
-  '''
 
+  Graph Context: {graph_context}
+
+  First, reason step-by-step about what information is still missing and which unexplored entities can provide it. Then output your selection inside <next-entities></next-entities> tags.
