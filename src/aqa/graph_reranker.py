@@ -6,7 +6,7 @@ class GraphReranker:
     """
         Local reranker on single machine with BGE-reranker-base models.
     """
-    def __init__(self, model_name="BAAI/bge-reranker-base", topk=10):
+    def __init__(self, model_name="BAAI/bge-reranker-large", topk=10):
         """
         Initialize the LocalGReranker.
 
