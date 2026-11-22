@@ -17,9 +17,16 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 # Model Names
 GEMINI_MODEL = "gemini-2.5-flash" # Hoặc gemini-pro
-OPENAI_MODEL = "openai:gpt-4o"      # Hoặc gpt-3.5-turbo
+# OPENAI_MODEL = "openai:gpt-4o"      # Hoặc gpt-3.5-turbo
+# OPENAI_MODEL = "openai:gpt-4o-mini"      # Hoặc gpt-3.5-turbo
+# OPENAI_MODEL = "tranhieu13102003/gpt-6-luna"      # Hoặc gpt-3.5-turbo
+# OPENAI_MODEL = "tuanxedich28/gpt-6-luna"
+OPENAI_MODEL = "mainnewnol/gpt-6-luna"
+# OPENAI_MODEL = "gpt-6-luna"
+# OPENAI_MODEL = "openai/gpt-6-luna"
 
-OPENAI_URL = "https://api.sv2.llm.ai.vn/v1"
+# OPENAI_URL = "https://api.sv2.llm.ai.vn/v1"
+OPENAI_URL = "https://api.xah.io/v1"
 
 # Local LLM Settings (Llama.cpp / Ollama)
 LOCAL_LLM_URL = "http://localhost:8080/v1" 
@@ -32,7 +39,7 @@ OLLAMA_MODEL = "qwen3.5:4b"
 # Wikidata
 WIKIDATA_SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
 WIKIDATA_API_ENDPOINT = "https://www.wikidata.org/w/api.php"
-USER_AGENT = "AQA-Bot/1.0 (your-email@example.com)"
+USER_AGENT = "AQA-Bot/1.0 (buivuduyhung2003@gmail.com)"
 
 # Cache & KG settings (giữ nguyên)
 CACHE_FILE = "cache/cache.jsonl"
