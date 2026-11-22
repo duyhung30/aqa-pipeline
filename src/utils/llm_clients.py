@@ -9,8 +9,9 @@ from src.config import (
 )
 
 class LLMClient:
-    def __init__(self, provider):
+    def __init__(self, provider, strict_errors: bool = False):
         self.provider =  provider
+        self.strict_errors = strict_errors
         self.client: Any = None
         self.model_name = None
         
@@ -58,6 +59,8 @@ class LLMClient:
                 # OpenAI và Local dùng chung logic
                 return self._call_openai_compatible(prompt)
         except Exception as e:
+            if self.strict_errors:
+                raise
             print(f"Error calling {self.provider}: {e}")
             return "Error: Could not generate response."
 
