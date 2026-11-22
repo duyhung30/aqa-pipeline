@@ -1,26 +1,31 @@
 entity-extraction: '''
-    ### Task: Entity Extraction
-    Extract all topic entities from the question (people, places, organizations, concepts, etc.) that will need to be matched in the graph database.
-    - Include all entities that are directly mentioned and relevant to answering the question
-    - Use exact names as they appear in the question
-    - If an entity reference is vague or ambiguous, include both the mention from the question AND potential aliases or full names that might match in the database
-    - For organizations or entities with common abbreviations, include both full names and abbreviations when relevant
-    - **If graph context is provided, thoroughly analyze it to extract helpful intermediate entities, candidate answers, or any missing information that could connect question entities to potential answers**
-    - **FORMAT RULE:** Each entity MUST be on a NEW LINE. Do NOT separate multiple entities with commas or spaces on the same line.
-    - Format your response as follows:
-
-    <entities>
-    entity1
-    entity1_possible_alias
-    entity2
-    entity3
-    ...
-    </entities>
-
-    If no topic entities are present in the question, return empty tags:
-    <entities>
-    </entities>
-
-    Question: {question}
-    '''
-
+  ### Task: Entity Extraction
+  Extract all topic entities from the question that need to be looked up in the knowledge graph (people, places, organizations, concepts, etc.).
+  
+  ### Step-by-step:
+  1. Read the question and identify what type of answer is expected.
+  2. Identify the core entities mentioned or strongly implied in the question.
+  3. For ambiguous entities, include aliases, abbreviations, or full names for better database matching.
+  4. DO NOT extract: question words (who, what, where...), relational/descriptive terms (president, capital, founder...), quantifiers, or verbs.
+  
+  ### Rules:
+  - Use exact names as they appear in the question
+  - Include alternative names or abbreviations if an entity is ambiguous
+  - Each entity MUST be on its own line inside the <entities> tags — do NOT separate with commas
+  
+  ### Examples:
+  Question: "Who is the president of the country whose main spoken language was English in 1980?"
+  <entities>
+  English
+  English Language
+  </entities>
+  
+  Question: "Which awards did Samsung receive?"
+  <entities>
+  Samsung
+  Samsung Group
+  </entities>
+  
+  Now extract entities from this question:
+  Question: {question}
+  '''
