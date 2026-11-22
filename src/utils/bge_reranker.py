@@ -8,7 +8,7 @@ class BGEReranker:
     _tokenizer: Any = None
     _model: Any = None
     @classmethod
-    def get_instance(cls, model_name: str = "BAAI/bge-reranker-base"):
+    def get_instance(cls, model_name: str = "BAAI/bge-reranker-large"):
         if cls._instance is None:
             cls._instance = cls(model_name)
         elif cls._model_name != model_name:
@@ -36,14 +36,14 @@ class BGEReranker:
         return BGEReranker._model
 
 
-    # def score(self, query: str, texts: List[str]) -> List[float]:
-    #     pairs = [[query, text] for text in texts]
-    #     with torch.no_grad():
-    #         inputs = self.tokenizer(pairs, padding=True, truncation=True, return_tensors='pt', max_length=512)
-    #         inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
-    #         scores = self.model(**inputs, return_dict=True).logits.view(-1,).float()
-    #     return scores.cpu().tolist()
-    #
+    def score(self, query: str, texts: List[str]) -> List[float]:
+        pairs = [[query, text] for text in texts]
+        with torch.no_grad():
+            inputs = self.tokenizer(pairs, padding=True, truncation=True, return_tensors='pt', max_length=512)
+            inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
+            scores = self.model(**inputs, return_dict=True).logits.view(-1,).float()
+        return scores.cpu().tolist()
+    
     # def calculate_score(self, pairs):
     #     with torch.no_grad():
     #         inputs = self.tokenizer(pairs, padding=True, truncation=True, return_tensors='pt', max_length=512)
