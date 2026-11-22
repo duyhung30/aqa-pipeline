@@ -9,12 +9,12 @@ from datetime import datetime
 from typing import List, Dict, Optional
 from tqdm import tqdm
 
-from utils.llm_clients import llm_client
+# from utils.llm_clients import llm_client
 from src.utils.tools import load_yaml, parse_response
 
 class LLMNER():
-    def __init__(self):
-        self.llm = llm_client
+    def __init__(self, llm):
+        self.llm = llm
         self.prompt = load_yaml("../prompts/entity_prompt.yaml")['entity-extraction']
 
     def __call__(self, question: str):
@@ -27,7 +27,8 @@ class LLMNER():
 if __name__ == "__main__":
     question = "which company is founded later, samsung or sony?"
     print("Identifying entities...")
-    ner = LLMNER()
+    from src.utils.llm_clients import llm_client
+    ner = LLMNER(llm_client)
     print(ner(question))
 
         
