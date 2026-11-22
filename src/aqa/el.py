@@ -1,6 +1,7 @@
 import logging
 import requests
 import torch
+import re
 import numpy as np
 from typing import List, Dict, Any, Optional
 from src.config import WIKIDATA_API_ENDPOINT, WIKIDATA_SPARQL_ENDPOINT, USER_AGENT
@@ -10,7 +11,7 @@ from src.utils.bge_reranker import BGEReranker
 logger = logging.getLogger(__name__)
 
 class CandidatesReranker:
-    def __init__(self, model_name="BAAI/bge-reranker-base", topk=5):
+    def __init__(self, model_name="BAAI/bge-reranker-large", topk=5):
         assert model_name in ["BAAI/bge-reranker-base", "BAAI/bge-reranker-large", "BAAI/bge-reranker-v2-m3"], "Model name not supported"
         self.model_name = model_name
         # from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -38,7 +39,8 @@ class WikidataLinker:
     """
         Entity Linking to Wikidata 
     """
-    def __init__(self):
+    def __init__(self, strict_errors: bool = False):
+        self.strict_errors = strict_errors
         self.session = requests.Session()
         self.session.headers.update({
             'User-Agent': USER_AGENT,
@@ -49,7 +51,7 @@ class WikidataLinker:
         self.search_limit = 10
         self.top_k = 5
         self.use_reranker = True
-        self.reranker_model = "BAAI/bge-reranker-base"
+        self.reranker_model = "BAAI/bge-reranker-large"
 
         if self.use_reranker:
             logger.info(f"Loading BGE reranker: {self.reranker_model}")
@@ -65,7 +67,8 @@ class WikidataLinker:
 
         # Get descriptions (use label if no description)
         texts = [
-            c.get('description') or c.get('label', '') 
+            # c.get('description') or c.get('label', '') 
+            f"{c.get('label', '')} {c.get('description', '')}" if c.get('description') else c.get('label', '')
             for c in candidates
         ]
 
@@ -115,8 +118,80 @@ class WikidataLinker:
             return candidates
             
         except Exception as e:
+            if self.strict_errors:
+                raise
             print(f"Error searching entity '{entity_name}': {e}")
             return []
+
+    def search_mediawiki(self, entity_name, limit=None):
+        """
+        Full-text search via MediaWiki's query+search API.
+        This is the same search that powers wikidata.org/w/index.php?search=
+        and does tokenized/stemmed matching, unlike wbsearchentities which
+        only does prefix/label matching.
+        """
+        params = {
+            "action": "query",
+            "list": "search",
+            "format": "json",
+            "srsearch": entity_name,
+            "srnamespace": "0",
+            "srlimit": limit or self.search_limit,
+        }
+        try:
+            response = self.session.get(url=WIKIDATA_API_ENDPOINT, params=params, timeout=30)
+            response.raise_for_status()
+            data = response.json()
+            qids = []
+            for item in data.get("query", {}).get("search", []):
+                qid = item.get("title", "")
+                if re.match(r'^Q\d+$', qid):
+                    qids.append(qid)
+            if not qids:
+                return []
+            return self._enrich_qids(qids)
+        except Exception as e:
+            if self.strict_errors:
+                raise
+            logger.warning(f"MediaWiki search failed for '{entity_name}': {e}")
+            return []
+
+    def _enrich_qids(self, qids):
+        """Batch-fetch labels and descriptions for QIDs via wbgetentities."""
+        if not qids:
+            return []
+        batch_size = 50
+        all_candidates = []
+        for i in range(0, len(qids), batch_size):
+            batch = qids[i:i + batch_size]
+            params = {
+                "action": "wbgetentities",
+                "format": "json",
+                "ids": "|".join(batch),
+                "props": "labels|descriptions",
+                "languages": "en",
+                "languagefallback": "1",
+            }
+            try:
+                response = self.session.get(url=WIKIDATA_API_ENDPOINT, params=params, timeout=30)
+                response.raise_for_status()
+                data = response.json()
+                for qid in batch:
+                    entity_data = data.get("entities", {}).get(qid, {})
+                    label = entity_data.get("labels", {}).get("en", {}).get("value", "")
+                    description = entity_data.get("descriptions", {}).get("en", {}).get("value", "")
+                    all_candidates.append({
+                        'id': qid,
+                        'label': label,
+                        'description': description,
+                        'url': f"https://www.wikidata.org/wiki/{qid}"
+                    })
+            except Exception as e:
+                if self.strict_errors:
+                    raise
+                logger.warning(f"wbgetentities failed for batch starting at {i}: {e}")
+                continue
+        return all_candidates
     
     def search_sparql(
         self,
@@ -287,7 +362,12 @@ class WikidataLinker:
         Returns:
             Entity dict with Wikidata info added
         """
-        candidates = self.search_wikidata_api(entity)
+        candidates = self.search_mediawiki(entity)
+        # candidates = self.search_wikidata_api(entity)
+
+        # # MediaWiki search fallback
+        # if not candidates:
+        #     candidates = self.search_mediawiki(entity)
 
         candidates = self._rerank_candidates(question, candidates)
         
@@ -339,10 +419,21 @@ if __name__ == "__main__":
 
     # test link2
     print("use reranker:")
-    question =  "which company is founded later, samsung or sony?"
-    entities = ['Samsung', 'Sony']
-    candidates = linker.link2_batch(entities, question)
-    print(candidates)
+    # question =  "which company is founded later, samsung or sony?"
+    # entities = ['Samsung', 'Sony']
+    # question = "how many official languages does the united states of america have?"
+    # entities = ['united states of america', 'United States', 'USA', 'US']
+    question = "When was the first album of the American band Typhoon released?"
+    entities = ['Typhoon', 'American band Typhoon']
+
+    for en in entities:
+        print(en)
+        candidates = linker.link2(en, question)
+        for cand in candidates:
+            print(cand)
+    # candidates = linker.link2_batch(entities, question)
+    # for cand in candidates:
+    #     print(cand)
 
 
     # entities = [{'start': 0, 'end': 5, 'text': 'Apple', 'label': 'organization', 'score': 0.984531819820404}, {'start': 17, 'end': 26, 'text': 'Cupertino', 'label': 'location', 'score': 0.9880512952804565}, {'start': 30, 'end': 40, 'text': 'Steve Jobs', 'label': 'person', 'score': 0.9926948547363281}]
@@ -354,5 +445,4 @@ if __name__ == "__main__":
     #         print(f"  → {ent['wikidata_label']} ({ent['wikidata_id']})")
     #         print(f"  → {ent['wikidata_url']}")
     #     print()
-
 
