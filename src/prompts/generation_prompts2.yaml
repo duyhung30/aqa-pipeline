@@ -1,6 +1,6 @@
 generate-response-qa: '''
   ### Task: Question Answering
-  Answer the question using the provided Graph Context. If cannot find in graph context, use your knowledge base.
+  Answer the question using the provided Graph Context. If cannot find in graph context, response with "Unknown".
 
   ### Step-by-step:
   1. Identify the question type (entity, count, boolean, temporal, list).
