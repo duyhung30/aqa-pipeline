@@ -14,7 +14,7 @@ class BGEReranker:
         elif cls._model_name != model_name:
             logger.warning(f"Reranker already loaded with {cls._model_name}, ignoring request for {model_name}")
         return cls._instance
-    def __init__(self, model_name: str = "BAAI/bge-reranker-base"):
+    def __init__(self, model_name: str = "BAAI/bge-reranker-large"):
         if BGEReranker._instance is not None:
             return
         
@@ -43,10 +43,3 @@ class BGEReranker:
             inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
             scores = self.model(**inputs, return_dict=True).logits.view(-1,).float()
         return scores.cpu().tolist()
-    
-    # def calculate_score(self, pairs):
-    #     with torch.no_grad():
-    #         inputs = self.tokenizer(pairs, padding=True, truncation=True, return_tensors='pt', max_length=512)
-    #         inputs = inputs.to(self.model.device)
-    #         scores = self.model(**inputs, return_dict=True).logits.view(-1,).float()
-    #         return scores

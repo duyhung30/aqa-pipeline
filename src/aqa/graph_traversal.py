@@ -52,39 +52,6 @@ class GraphTraversal:
     def retrieve(self, entity_id: str):
         pass
 
-    def one_hop_expand(self, source_node: str):
-        """
-        Expand the source nodes to their one-hop neighbors.
-        """
-        query = f"""
-        SELECT ?neighbor WHERE {{
-          # Sử dụng tiền tố 'wdt:' cho predicate để lấy link trực tiếp
-          wd:{source_node} ?pDirect ?neighbor .
-          
-          # Lọc để chỉ lấy các thực thể Q
-          FILTER(isIRI(?neighbor) && STRSTARTS(STR(?neighbor), "http://www.wikidata.org/entity/Q"))
-        }}
-        # LIMIT 5
-        """
-        try:
-            bindings = self._execute_query(query)
-
-            # Xử lý chuỗi để chỉ lấy phần Q-ID ở cuối URL
-            entity_ids = []
-            for item in bindings:
-                uri = item["neighbor"]["value"]
-                # Cắt chuỗi bởi '/' và lấy phần tử cuối cùng
-                q_id = uri.split("/")[-1]
-                entity_ids.append(q_id)
-                
-            return entity_ids
-            # return neighbors["results"]["bindings"]
-        except Exception as e:
-            if self.strict_errors or (isinstance(e, HTTPError) and e.code == 429):
-                raise
-            print(f"Lỗi khi truy vấn Wikidata: {e}")
-            return []
-
     def _fetch_entities_api(self, session, ids, props):
         """Fetch entity data in batches of at most 50 IDs."""
         entities = {}
@@ -130,17 +97,7 @@ class GraphTraversal:
         self, source_node: str | list[str], source_label: str | None = None,
         *, source_labels: dict[str, str | None] | None = None,
     ) -> list[tuple[str, str, str]]:
-        """Fetch outgoing claims via wbgetentities, in batches of at most 50 IDs.
-
-        Return ("Label [QID]", "property label", "Label [QID]" or literal),
-        ready for TripletVerbalizer. source_label is a fallback for a single QID;
-        source_labels supplies fallback labels by QID for a batch.
-        Include both normal and preferred statements.
-        Skip EntitySchema/deprecated/no-value/unknown-value claims, qualifiers and references.
-        Times remain ISO strings; quantities include units; coordinates are lat, lon.
-        Use Wikidata language fallback (including mul) for missing English labels,
-        then source_label or IDs. This API cannot find incoming edges.
-        """
+        """Fetch outgoing claims via wbgetentities, in batches of at most 50 IDs."""
         qids = [source_node] if isinstance(source_node, str) else list(source_node)
         if any(not is_valid_qid(qid) for qid in qids):
             raise ValueError("source_node must contain Wikidata QIDs, e.g. Q42")
@@ -160,14 +117,8 @@ class GraphTraversal:
                 for qid in qids:
                     claims = entities.get(qid, {}).get("claims") or {}
                     for prop, statements in claims.items():
-                        # Keep normal claims even when this property has preferred claims.
-                        # rank = "preferred" if any(
-                        #     statement.get("rank") == "preferred" for statement in statements
-                        # ) else "normal"
                         for statement in statements:
                             snak = statement.get("mainsnak", {})
-                            # if statement.get("rank", "normal") != rank:
-                            #     continue
                             if (
                                 statement.get("rank", "normal") not in ("normal", "preferred")
                                 or snak.get("snaktype") != "value"
@@ -242,15 +193,7 @@ class GraphTraversal:
         self, source_node: str | list[str], source_label: str | None = None,
         *, source_labels: dict[str, str | None] | None = None,
     ) -> list[tuple[str, str, str]]:
-        """Find incoming item claims via backlinks, wbgetentities and main-value filtering.
-
-        Return ("source label [QID]", "property label", "target label [QID]").
-        source_node contains the target QID(s); source_label is a fallback for one target.
-        source_labels supplies fallback labels by QID for a batch.
-        Follow all backlinks pages and include both normal and preferred statements.
-        Qualifier/reference-only links are excluded. Fetch English labels with language
-        fallback, then use source_label or IDs. Many backlinks can require many requests.
-        """
+        """Find incoming item claims via backlinks, wbgetentities and main-value filtering."""
         qids = [source_node] if isinstance(source_node, str) else list(source_node)
         if any(not is_valid_qid(qid) for qid in qids):
             raise ValueError("source_node must contain Wikidata QIDs, e.g. Q42")
@@ -296,14 +239,8 @@ class GraphTraversal:
                 for qid in source_ids:
                     claims = entities.get(qid, {}).get("claims") or {}
                     for prop, statements in claims.items():
-                        # Keep normal claims even when this property has preferred claims.
-                        # rank = "preferred" if any(
-                        #     statement.get("rank") == "preferred" for statement in statements
-                        # ) else "normal"
                         for statement in statements:
                             snak = statement.get("mainsnak", {})
-                            # if statement.get("rank", "normal") != rank:
-                            #     continue
                             if (
                                 statement.get("rank", "normal") not in ("normal", "preferred")
                                 or snak.get("snaktype") != "value"
@@ -343,9 +280,6 @@ class GraphTraversal:
             return []
 
     def one_hop_triplets_outgoing(self, source_node:str, source_label: str | None = None):
-        # if is_valid_qid(source_node):
-        #     return []
-
         query = f"""
         SELECT ?subject ?subjectLabel ?property ?propertyLabel ?object ?objectLabel WHERE {{
           # Chỉ cần VALUES là đủ để gán ID
@@ -437,123 +371,11 @@ class GraphTraversal:
                     raise
                 logger.warning(f"Outgoing query also failed: {e2}")
                 return []
-        
-        # try:
-        #     self.sparql.setQuery(query)
-        #     self.sparql.setReturnFormat(JSON)
-        #     results = self.sparql.query().convert()
-        #     
-        #     triplets = []
-        #     for result in results["results"]["bindings"]:
-        #         # Rút trích giá trị (value) của từng nhãn
-        #         sub_qid = result.get("subject", {}).get("value", "").split("/")[-1]
-        #         rel_qid = result.get("property", {}).get("value", "").split("/")[-1]
-        #         obj_qid = result.get("object", {}).get("value", "").split("/")[-1]
 
 
-        #         sub_label = result.get("subjectLabel", {}).get("value", "Unknown")
-        #         rel_label = result.get("propertyLabel", {}).get("value", "Unknown")
-        #         obj_label = result.get("objectLabel", {}).get("value", "Unknown")
-
-        #         # incase the sub_label is not showing up
-        #         if (sub_label == sub_qid) and source_label:
-        #             sub_label = source_label
-        #         sub = f"{sub_label} [{sub_qid}]"
-        #         rel = rel_label
-        #         if is_valid_qid(obj_qid):
-        #             obj = f"{obj_label} [{obj_qid}]"
-        #         else:
-        #             obj = obj_label
-        #         
-        #         # Đóng gói thành một triplet (tuple)
-        #         triplet = (sub, rel, obj)
-        #         triplets.append(triplet)
-        #         # triplets.append(((sub_qid, rel_qid, obj_qid), (sub_label, rel_label, obj_label)))
-        #         
-        #     return triplets
-    
-        # except Exception as e:
-        #     print(f"Lỗi khi truy vấn Wikidata: {e}")
-        #     return []
-
-    
-    def multi_hop_triplets(self, source_node, hop = 2):
-        # loop = 1
-        # all_triplets = []
-        # while loop < hop:
-        #     triplets = self.one_hop_triplets(source_node)
-        #     all_triplets.extend(triplets)
-        #
-        #     target_nodes = self.one_hop_expand(source_node)
-        #     for node in target_nodes:
-        #         triplets = self.one_hop_triplets(node)
-        #         all_triplets.extend(triplets)
-        #         # all_triplets += triplets
-        #
-        #     loop += 1
-        #
-        # return list(set(all_triplets))
-
-        current_nodes = [source_node]
-        all_triplets = []
-        
-        # Vòng lặp cho từng Hop
-        for current_hop in range(hop):
-            print(f"--- Đang xử lý Hop {current_hop + 1}/{hop} với {len(current_nodes)} nodes ---")
-            next_hop_nodes = []
-            
-            for index, node in enumerate(current_nodes):
-                print(f"  > Đang truy vấn node {index + 1}/{len(current_nodes)}: {node}")
-                
-                # 1. Lấy triplets của node hiện tại
-                triplets = self.one_hop_triplets(node)
-                all_triplets.extend(triplets)
-                
-                # Nghỉ 0.5s giữa các lần gọi API để không bị Wikidata chặn (Rate limit)
-                # time.sleep(0.5) 
-                
-                # 2. Tìm neighbor để chuẩn bị cho hop tiếp theo (nếu chưa phải hop cuối)
-                if current_hop < hop - 1:
-                    neighbors = self.one_hop_expand(node)
-                    next_hop_nodes.extend(neighbors)
-                    
-                    # Cũng nghỉ 0.5s sau khi lấy neighbor
-                    # time.sleep(0.5)
-            
-            current_nodes = list(set(next_hop_nodes))
-
-        return list(set(all_triplets))
-
-
-        
 if __name__ == "__main__":
     graph_traversal = GraphTraversal()
-    # neighbors = graph_traversal.one_hop_expand("Q472096")
-    # triplets_nolabel = graph_traversal.one_hop_triplets_outgoing("Q42")
-    # print(triplets_nolabel)
-    # list_qid = ["Q142", "Q472096", "Q171363", "Q12343940", "Q12340980", "Q136323673", "Q20718", "Q264059", "Q18941713", "Q20716", "Q6014034", "Q41187", "Q732503", "Q18594"]
-
     list_qid = ["Q42"]
     triplets = graph_traversal.one_hop_triplets_api_outgoing(list_qid)
-    # triplets = graph_traversal.one_hop_triplets_api_incoming(list_qid)
     for triplet in triplets:
         print(triplet)
-
-    # for qid in list_qid:
-    #     triplets_nolabel = graph_traversal.one_hop_triplets_outgoing(qid)
-    #     print(qid)
-    #     print(triplets_nolabel)
-    #     print("_"*20)
-
-    # triplets_nolabel = graph_traversal.one_hop_triplets_outgoing("Q142")
-    # hop2_triplets = graph_traversal.multi_hop_triplets("Q472096", hop=2)
-    # print(neighbors)
-    # print(triplets_nolabel)
-
-    # print("_"*20)
-    # print("Triplets with label")
-    #
-    # triplets_label = graph_traversal.one_hop_triplets("Q171363", "Viggo Mortensen")
-    # print(triplets_label)
-    # print(hop2_triplets)
-    # print(len(hop2_triplets))
