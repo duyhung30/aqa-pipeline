@@ -35,7 +35,7 @@ class AQAPipeline:
             graph_traversal=self.graph_traversal,
             graph_verbalizer=self.graph_verbalizer,
         )
-        self.answer_prompt = load_yaml("../prompts/generation_prompts2.yaml")["generate-response-qa"]
+        self.answer_prompt = load_yaml("../prompts/generation_prompts.yaml")["generate-response-qa"]
 
     def _extract_entities(self, question: str):
         """Step 1: Extract entities using NER."""
