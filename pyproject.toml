@@ -5,16 +5,13 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "cachetools>=7.0.5",
-    "colorama>=0.4.6",
-    "gliner>=0.2.26",
-    "google-genai>=1.68.0",
-    "httpx>=0.28.1",
-    "huggingface-hub>=1.7.1",
-    "numpy>=2.4.3",
+    "dotenv>=0.9.9",
     "openai>=2.29.0",
-    "pandas>=3.0.1",
-    "spacy>=3.8.13",
+    "pyyaml>=6.0.3",
+    "requests>=2.32.5",
     "sparqlwrapper>=2.0.0",
-    "tqdm>=4.67.3",
+    "streamlit>=1.65.0",
+    "torch>=2.11.0",
+    "transformers>=5.1.0",
 ]
+

@@ -189,7 +189,7 @@ def export_markdown(turns):
     def block(text):
         return "\n".join("    " + line for line in str(text).splitlines())
 
-    sections = ["# AQA Q&A history"]
+    sections = ["# Q&A history"]
     for index, turn in enumerate(turns, 1):
         result = turn.get("result") or {}
         data = {**turn.get("partial_result", {}), **result}
@@ -254,12 +254,12 @@ def main():
         disabled_export = valid_question or not turns
         st.download_button(
             "Download JSON", json.dumps({"model": st.session_state.get("model_name"), "turns": turns}, ensure_ascii=False, indent=2),
-            file_name="aqa-session.json", mime="application/json",
+            file_name="qa-session.json", mime="application/json",
             disabled=disabled_export, on_click="ignore", width="stretch",
         )
         st.download_button(
             "Download Markdown", export_markdown(turns),
-            file_name="aqa-session.md", mime="text/markdown; charset=utf-8",
+            file_name="qa-session.md", mime="text/markdown; charset=utf-8",
             disabled=disabled_export, on_click="ignore", width="stretch",
         )
         st.divider()
@@ -278,7 +278,7 @@ def main():
 
     if not turns and submitted is None:
         st.markdown("**A few questions to get started**")
-        st.text("Who founded Microsoft?\nWhat is the capital of France?\nIs Paris the capital of France?")
+        # st.text("Who founded Microsoft?\nWhat is the capital of France?\nIs Paris the capital of France?")
         # st.caption("These English examples match the current prompts; enter your question below.")
 
     visible_turns = turns if selected == -1 else [turns[selected]]

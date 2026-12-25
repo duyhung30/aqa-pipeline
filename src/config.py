@@ -10,6 +10,7 @@ load_dotenv(dotenv_path=dotenv_path, override=True)
 # --- LLM Settings ---
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENAI_MODEL = "levuphong2909/gpt-6-luna"
+# OPENAI_MODEL = "qwen3.8-27b"
 OPENAI_URL = "https://api.xah.io/v1"
 
 # --- Wikidata ---
